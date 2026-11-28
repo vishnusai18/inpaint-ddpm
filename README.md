@@ -32,6 +32,19 @@ only; FID is on the full image.
 Per-condition numbers: `summary.csv`, `fid_summary.csv`; paired bootstrap CIs and Wilcoxon tests: `paired.csv`;
 figures: `results/full-500/figures/`.
 
+## Live demo
+![architecture](docs/architecture.png)
+
+`scripts/demo.py` hides part of a face and shows every model's fill side by side (original, masked, mean fill,
+U-Net, DDPM, severity DDPM) with hole-only PSNR, and prints each model's run time. It needs the trained
+checkpoints in `runs/full/<model>/ckpt.pt` (not in git; too large) and the CelebA test array in `data/`.
+```bash
+python scripts/demo.py --runs runs/full --root data --index 3 17 42 --mask rect --level 0.4 --steps 100
+python scripts/demo.py --runs runs/full --image my_face.jpg --mask irregular --level 0.2
+```
+On an Apple M-series laptop (MPS), 3 images take about 0.03 s for the U-Net and about 2.4 s per DDPM at 100 steps
+(about 6 s at 250).
+
 ## Layout
 ```
 inpaint/
