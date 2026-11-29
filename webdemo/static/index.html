@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fill the Gap · diffusion face inpainting</title>
+<style>
+  :root{
+    --bg:#f6f5f2; --card:#fff; --ink:#1d1d1f; --muted:#6b6b70; --line:#e4e2dd;
+    --accent:#5b4bdb; --accent-2:#ece9fd; --hole:#ff2bd6; --good:#1f8a4c; --warn:#b4600c;
+    --unet:#e8913a; --ddpm:#2f9e66; --sev:#7b5cd6; --mean:#8c8c90;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:22px 32px 0;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  h1{font-size:26px;margin:0;letter-spacing:-.3px}
+  h1 span{color:var(--accent)}
+  .sub{color:var(--muted);margin-top:4px}
+  .status{font-size:13px;color:var(--muted);text-align:right}
+  .status b{color:var(--ink)}
+  nav{display:flex;gap:4px;padding:16px 32px 0;border-bottom:1px solid var(--line)}
+  nav button{border:0;background:none;padding:10px 16px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
+  nav button.on{color:var(--ink);border-color:var(--accent)}
+  main{padding:24px 32px 40px}
+  .tab{display:none}.tab.on{display:block}
+  .grid{display:grid;grid-template-columns:380px 1fr;gap:24px;align-items:start}
+  @media (max-width:1100px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .card h2{font-size:15px;margin:0 0 12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+  canvas#cv{width:100%;aspect-ratio:1;border-radius:10px;display:block;cursor:crosshair;touch-action:none;background:#000}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}
+  .btn:hover{border-color:#bdbab3}
+  .btn.on{background:var(--accent-2);border-color:var(--accent);color:var(--accent);font-weight:600}
+  .go{width:100%;margin-top:16px;padding:14px;font-size:17px;font-weight:700;color:#fff;background:var(--accent);border:0;border-radius:12px;cursor:pointer}
+  .go:disabled{opacity:.55;cursor:wait}
+  label{font-size:13px;color:var(--muted)}
+  input[type=range]{flex:1;accent-color:var(--accent)}
+  .pill{font-size:13px;background:#fde7f9;color:#a1158a;border-radius:999px;padding:3px 10px;font-weight:600}
+  .gallery{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-top:12px}
+  .gallery img{width:100%;border-radius:6px;cursor:pointer;image-rendering:pixelated;border:2px solid transparent}
+  .gallery img.on{border-color:var(--accent)}
+  details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  summary{cursor:pointer;font-weight:600;font-size:14px}
+  .results{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+  @media (max-width:1300px){.results{grid-template-columns:repeat(3,1fr)}}
+  .out{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;position:relative;border-top:5px solid var(--c,#ccc)}
+  .out h3{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;align-items:baseline}
+  .out h3 small{font-weight:500;color:var(--muted);font-size:12px}
+  .out img{width:100%;aspect-ratio:1;border-radius:8px;image-rendering:pixelated;background:#eee;display:block}
+  .metric{display:flex;flex-direction:column;gap:1px;margin-top:8px;font-size:13px;color:var(--muted)}
+  .metric b{color:var(--ink);font-size:16px}
+  .bar{height:5px;background:#eee;border-radius:3px;margin-top:8px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:var(--c);transition:width .1s}
+  .badge{position:absolute;top:-11px;right:10px;background:var(--good);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;display:none}
+  .notes{margin-top:18px}
+  .notes li{margin:6px 0}
+  .callout{background:var(--accent-2);border-radius:12px;padding:14px 18px;margin-top:18px;display:none}
+  .callout h4{margin:0 0 6px}
+  .muted{color:var(--muted)}
+  .err{color:#b3261e;font-weight:600;margin-top:10px;min-height:1em}
+  table{border-collapse:collapse;width:100%;max-width:820px;font-size:15px}
+  th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  td.best{font-weight:700;color:var(--good)}
+  .figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:18px;margin-top:22px}
+  .figs figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+  .figs img{width:100%}
+  .figs figcaption{font-size:13px;color:var(--muted);margin-top:6px}
+  .div-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:16px}
+  .how img{width:100%;max-width:1400px;border:1px solid var(--line);border-radius:12px;background:#fff}
+  .steps3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:18px;max-width:1400px}
+  .steps3 .card p{margin:6px 0 0;color:var(--muted)}
+  kbd{background:#eee;border-radius:4px;padding:1px 6px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Fill the Gap: <span>diffusion vs U-Net</span> face inpainting</h1>
+    <div class="sub">Hide part of a face. Three models trained on CelebA try to bring it back, live.</div>
+  </div>
+  <div class="status" id="status">loading models…</div>
+</header>
+<nav>
+  <button class="on" data-tab="live">Live demo</button>
+  <button data-tab="div">Many possible answers</button>
+  <button data-tab="res">Results</button>
+  <button data-tab="how">How it works</button>
+</nav>
+
+<main>
+<!-- ===================== LIVE ===================== -->
+<section class="tab on" id="tab-live">
+  <div class="grid">
+    <div class="card">
+      <h2>1 · Pick a face, hide part of it</h2>
+      <canvas id="cv" width="320" height="320"></canvas>
+      <button class="go" id="go">Fill it in ▶</button>
+      <div class="err" id="err"></div>
+      <div class="row">
+        <button class="btn on" id="t-brush">🖌 Brush</button>
+        <button class="btn" id="t-erase">⌫ Eraser</button>
+        <label>size</label><input type="range" id="brush" min="1" max="9" value="4">
+      </div>
+      <div class="row">
+        <button class="btn" id="m-rect">▭ Random box</button>
+        <button class="btn" id="m-irr">〰 Random strokes</button>
+        <button class="btn" id="m-clear">Clear</button>
+      </div>
+      <div class="row">
+        <label>auto-mask size</label><input type="range" id="level" min="10" max="40" step="5" value="30">
+        <span id="levelv" class="muted">30%</span>
+      </div>
+      <div class="row"><span class="pill" id="hidden">0% hidden</span><span class="muted" id="facename"></span></div>
+      <div class="gallery" id="gallery"></div>
+      <div class="row">
+        <button class="btn" id="randface">🎲 Random face</button>
+        <button class="btn" id="upload">📷 Upload a photo</button>
+        <input type="file" id="file" accept="image/*" hidden>
+      </div>
+      <details>
+        <summary>Advanced</summary>
+        <div class="row"><label>sampling steps</label>
+          <select id="steps" class="btn"><option>25</option><option>50</option><option selected>100</option><option>250</option></select>
+          <label>seed</label><input id="seed" type="number" value="0" class="btn" style="width:80px">
+          <button class="btn" id="dice" title="new seed">🎲</button>
+        </div>
+        <div class="row"><label><input type="checkbox" id="lie"> Tell the severity model a different hole size</label></div>
+        <div class="row"><input type="range" id="told" min="0" max="60" value="10" disabled><span id="toldv" class="muted">10%</span></div>
+        <p class="muted" style="font-size:13px;margin:6px 0 0">Our variant is told what fraction is missing. Lie to it and see if the fill changes: if it barely does, the model learned to ignore that signal.</p>
+      </details>
+      <p class="muted" style="font-size:12px;margin:12px 0 0">Shortcuts: <kbd>Enter</kbd> fill · <kbd>B</kbd> random box · <kbd>S</kbd> random strokes · <kbd>F</kbd> random face</p>
+    </div>
+
+    <div>
+      <div class="results">
+        <div class="out" style="--c:#222"><h3>Original <small>ground truth</small></h3><img id="o-orig" alt=""><div class="metric"><span>what was hidden</span></div></div>
+        <div class="out" style="--c:var(--mean)" id="c-mean_fill"><span class="badge">best PSNR</span><h3>Mean fill <small>baseline</small></h3><img alt=""><div class="metric"><span>hole PSNR <b>–</b></span><span class="t">–</span></div></div>
+        <div class="out" style="--c:var(--unet)" id="c-unet"><span class="badge">best PSNR</span><h3>U-Net <small>1 pass</small></h3><img alt=""><div class="metric"><span>hole PSNR <b>–</b></span><span class="t">–</span></div></div>
+        <div class="out" style="--c:var(--ddpm)" id="c-ddpm"><span class="badge">best PSNR</span><h3>DDPM <small id="s-ddpm">denoising</small></h3><img alt=""><div class="metric"><span>hole PSNR <b>–</b></span><span class="t">–</span></div><div class="bar"><i></i></div></div>
+        <div class="out" style="--c:var(--sev)" id="c-ddpm_sev"><span class="badge">best PSNR</span><h3>Severity DDPM <small id="s-ddpm_sev">ours</small></h3><img alt=""><div class="metric"><span>hole PSNR <b>–</b></span><span class="t">–</span></div><div class="bar"><i></i></div></div>
+      </div>
+      <div class="callout" id="callout"><h4>What to notice</h4><ul id="notice" style="margin:0;padding-left:18px"></ul></div>
+      <div class="card notes" style="margin-top:18px">
+        <h2>How to read this</h2>
+        <ul style="margin:0;padding-left:18px">
+          <li><b>Magenta</b> = hidden pixels. Every model keeps the visible pixels exactly and only invents the hole.</li>
+          <li><b>U-Net</b> predicts the answer in one pass. It is trained to be close on average, so it tends to blur.</li>
+          <li><b>DDPMs</b> start from pure noise and remove it step by step (watch the cards animate). They commit to one sharp, plausible face.</li>
+          <li><b>Hole PSNR</b> (higher = closer to the original pixels) rewards safe, blurry guesses, so a sharp fill can look better yet score lower.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== DIVERSITY ===================== -->
+<section class="tab" id="tab-div">
+  <div class="card" style="max-width:1400px">
+    <h2>One masked face, many possible answers</h2>
+    <p style="margin:0">Uses the face and mask from the Live demo tab. The U-Net always returns the same single answer. The diffusion model is a <i>generative</i> model: each run samples a different plausible face for the hole.</p>
+    <div class="row"><button class="btn on" id="divgo">Generate 4 different fills ▶</button><span class="muted" id="divinfo"></span></div>
+    <div class="div-grid" id="divgrid"></div>
+    <p class="muted" id="divnote" style="margin-top:14px"></p>
+  </div>
+</section>
+
+<!-- ===================== RESULTS ===================== -->
+<section class="tab" id="tab-res">
+  <div class="card" style="max-width:1400px">
+    <h2>Test-set results · CelebA 64×64 · 500 images × 6 conditions · 100k training steps</h2>
+    <table id="rtable"></table>
+    <p class="muted" style="margin-top:10px">PSNR, SSIM and LPIPS are measured on the hole only; FID on the full image. Arrows show which direction is better; green = best.</p>
+    <div class="figs" id="figs"></div>
+  </div>
+</section>
+
+<!-- ===================== HOW ===================== -->
+<section class="tab how" id="tab-how">
+  <img src="/docs/architecture.png" alt="architecture diagram">
+  <div class="steps3">
+    <div class="card"><h2>1 · Corrupt</h2><b>Hide 10–40% of the face</b><p>Rectangles or irregular strokes. The models see the visible pixels and the mask.</p></div>
+    <div class="card"><h2>2 · Fill</h2><b>Same backbone, three ways</b><p>U-Net predicts pixels directly. DDPM predicts noise and denoises over many steps. Severity DDPM is also told how much is missing.</p></div>
+    <div class="card"><h2>3 · Measure</h2><b>Accuracy vs realism</b><p>PSNR/SSIM ask "is it the same pixels?" LPIPS/FID ask "does it look real?" The two disagree, and that is the main finding.</p></div>
+  </div>
+</section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const N = 64, cv = $('#cv'), ctx = cv.getContext('2d');
+let size = 64, mask = new Uint8Array(N*N), face = null, faceImg = new Image(), tool = 'brush', busy = false;
+let lastRun = {};
+
+// ---------- tabs
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab));
+  if (b.dataset.tab === 'res') loadResults();
+});
+
+// ---------- canvas
+function draw(){
+  const S = cv.width, c = S / size;
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#000'; ctx.fillRect(0,0,S,S);
+  if (faceImg.complete && faceImg.naturalWidth) ctx.drawImage(faceImg, 0, 0, S, S);
+  ctx.fillStyle = 'rgba(255,43,214,.92)';
+  for (let y=0;y<size;y++) for (let x=0;x<size;x++) if (mask[y*size+x]) ctx.fillRect(x*c, y*c, c+0.5, c+0.5);
+  const f = mask.reduce((a,b)=>a+b,0) / (size*size);
+  $('#hidden').textContent = Math.round(f*100) + '% hidden';
+}
+function paint(e){
+  const r = cv.getBoundingClientRect();
+  const cx = (e.clientX - r.left) / r.width * size, cy = (e.clientY - r.top) / r.height * size;
+  const rad = +$('#brush').value, v = tool === 'brush' ? 1 : 0;
+  for (let y=Math.floor(cy-rad); y<=cy+rad; y++) for (let x=Math.floor(cx-rad); x<=cx+rad; x++)
+    if (x>=0 && y>=0 && x<size && y<size && (x+.5-cx)**2 + (y+.5-cy)**2 <= rad*rad) mask[y*size+x] = v;
+  draw();
+}
+let down = false;
+cv.addEventListener('pointerdown', e => { down = true; cv.setPointerCapture(e.pointerId); paint(e); });
+cv.addEventListener('pointermove', e => { if (down) paint(e); });
+cv.addEventListener('pointerup', () => down = false);
+$('#t-brush').onclick = () => { tool='brush'; $('#t-brush').classList.add('on'); $('#t-erase').classList.remove('on'); };
+$('#t-erase').onclick = () => { tool='erase'; $('#t-erase').classList.add('on'); $('#t-brush').classList.remove('on'); };
+$('#m-clear').onclick = () => { mask.fill(0); draw(); };
+$('#level').oninput = () => $('#levelv').textContent = $('#level').value + '%';
+let maskSeed = 1;
+async function autoMask(kind){
+  const r = await fetch('/api/mask', {method:'POST', body: JSON.stringify({kind, level: $('#level').value/100, seed: maskSeed++})});
+  const j = await r.json(); for (let i=0;i<j.mask.length;i++) mask[i] = j.mask.charCodeAt(i) - 48; draw();
+}
+$('#m-rect').onclick = () => autoMask('rect');
+$('#m-irr').onclick = () => autoMask('irregular');
+
+// ---------- faces
+function setFace(png, name){
+  face = png; faceImg = new Image(); faceImg.onload = draw; faceImg.src = png;
+  $('#o-orig').src = png; $('#facename').textContent = name;
+  document.querySelectorAll('.gallery img').forEach(i => i.classList.toggle('on', i.src === png));
+}
+$('#randface').onclick = () => { const g = document.querySelectorAll('.gallery img'); g[Math.floor(Math.random()*g.length)].click(); };
+$('#upload').onclick = () => $('#file').click();
+$('#file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image(); img.onload = () => {
+    const s = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = size;
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+    x.drawImage(img, (img.width-s)/2, (img.height-s)/2, s, s, 0, 0, size, size);
+    setFace(c.toDataURL('image/png'), 'your photo (best with a centred, frontal face)');
+  }; img.src = URL.createObjectURL(f);
+};
+
+// ---------- advanced
+$('#lie').onchange = () => $('#told').disabled = !$('#lie').checked;
+$('#told').oninput = () => $('#toldv').textContent = $('#told').value + '%';
+$('#dice').onclick = () => $('#seed').value = Math.floor(Math.random()*10000);
+
+// ---------- run
+const maskStr = () => Array.from(mask).join('');
+async function stream(url, body, on){
+  const r = await fetch(url, {method:'POST', body: JSON.stringify(body)});
+  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+  for(;;){ const {value, done} = await rd.read(); if (done) break;
+    buf += dec.decode(value, {stream:true}); let k;
+    while ((k = buf.indexOf('\n')) >= 0){ const line = buf.slice(0,k); buf = buf.slice(k+1); if (line) on(JSON.parse(line)); } }
+}
+function card(m){ return $('#c-' + m); }
+function resetCards(){
+  ['mean_fill','unet','ddpm','ddpm_sev'].forEach(m => { const c = card(m);
+    c.querySelector('img').removeAttribute('src'); c.querySelector('b').textContent = '–'; c.querySelector('.t').textContent = '–';
+    c.querySelector('.badge').style.display = 'none'; const b = c.querySelector('.bar i'); if (b) b.style.width = '0'; });
+  $('#callout').style.display = 'none';
+}
+$('#go').onclick = async () => {
+  if (busy) return; $('#err').textContent = '';
+  if (!mask.some(v=>v)) { $('#err').textContent = 'Draw on the face (or pick a random box) to hide something first.'; return; }
+  busy = true; $('#go').disabled = true; $('#go').textContent = 'Filling…'; resetCards(); lastRun = {};
+  const body = {image: face, mask: maskStr(), steps: +$('#steps').value, seed: +$('#seed').value,
+                told_fraction: $('#lie').checked ? $('#told').value/100 : 'auto'};
+  try {
+    await stream('/api/run', body, ev => {
+      if (ev.type === 'error') { $('#err').textContent = ev.message; return; }
+      if (ev.type === 'start') { lastRun.start = ev; $('#s-ddpm_sev').textContent = 'told ' + Math.round(ev.told*100) + '%'; return; }
+      const c = card(ev.model); if (!c) return;
+      c.querySelector('img').src = ev.png;
+      if (ev.type === 'progress') { c.querySelector('.bar i').style.width = (100*ev.step/ev.of) + '%';
+        c.querySelector('.t').textContent = 'step ' + ev.step + '/' + ev.of; }
+      if (ev.type === 'final') { lastRun[ev.model] = ev; c.querySelector('b').textContent = ev.psnr.toFixed(1) + ' dB';
+        c.querySelector('.t').textContent = ev.seconds < 0.1 ? Math.round(ev.seconds*1000) + ' ms' : ev.seconds.toFixed(1) + ' s';
+        const b = c.querySelector('.bar i'); if (b) b.style.width = '100%'; }
+    });
+    summarize();
+  } catch (e) { $('#err').textContent = 'Request failed: ' + e; }
+  busy = false; $('#go').disabled = false; $('#go').textContent = 'Fill it in ▶';
+};
+function summarize(){
+  const ms = ['mean_fill','unet','ddpm','ddpm_sev'].filter(m => lastRun[m]); if (ms.length < 4) return;
+  const best = ms.reduce((a,b) => lastRun[a].psnr >= lastRun[b].psnr ? a : b);
+  card(best).querySelector('.badge').style.display = 'block';
+  const u = lastRun.unet, d = lastRun.ddpm, s = lastRun.ddpm_sev, name = {mean_fill:'Mean fill',unet:'U-Net',ddpm:'DDPM',ddpm_sev:'Severity DDPM'};
+  const notes = [];
+  notes.push(`<b>${name[best]}</b> is closest to the original pixels here (${lastRun[best].psnr.toFixed(1)} dB). Compare the sharpness of the U-Net and DDPM cards by eye.`);
+  if (u.seconds > 0) notes.push(`Speed: the U-Net answered in ${Math.max(1,Math.round(u.seconds*1000))} ms; each DDPM needed ${d.seconds.toFixed(1)} s for ${lastRun.start.steps} denoising steps (about ${Math.round(d.seconds/Math.max(u.seconds,1e-3))}× slower).`);
+  const gap = Math.abs(d.psnr - s.psnr);
+  notes.push(`DDPM vs Severity DDPM: ${gap.toFixed(2)} dB apart, from the same starting noise. ` + (gap < 0.5 ? 'Nearly the same fill, matching our test-set finding that the severity signal did not help.' : 'A visible difference on this face. On the 500-image test set the two were within 0.1 dB on average.'));
+  if (lastRun.start.told !== lastRun.start.fraction) notes.push(`You told the severity model ${Math.round(lastRun.start.told*100)}% was missing (really ${Math.round(lastRun.start.fraction*100)}%).`);
+  $('#notice').innerHTML = notes.map(n => '<li>'+n+'</li>').join(''); $('#callout').style.display = 'block';
+}
+
+// ---------- diversity
+$('#divgo').onclick = async () => {
+  if (busy) return; if (!mask.some(v=>v)) { $('#divinfo').textContent = 'Hide something on the Live demo tab first.'; return; }
+  busy = true; $('#divinfo').textContent = 'sampling…'; $('#divgrid').innerHTML = ''; $('#divnote').textContent = '';
+  await stream('/api/diversity', {image: face, mask: maskStr(), steps: Math.min(+$('#steps').value, 100), n: 4, seed: +$('#seed').value + Date.now()%1000}, ev => {
+    if (ev.type === 'error') { $('#divinfo').textContent = ev.message; return; }
+    const cell = (title, png, psnr, col) => `<div class="out" style="--c:${col}"><h3>${title}</h3><img src="${png}"><div class="metric"><span>hole PSNR <b>${psnr.toFixed(1)} dB</b></span></div></div>`;
+    $('#divgrid').innerHTML = cell('U-Net (always this)', ev.unet.png, ev.unet.psnr, 'var(--unet)') +
+      ev.samples.map((s,i) => cell('DDPM sample ' + (i+1), s.png, s.psnr, 'var(--ddpm)')).join('') +
+      cell('Average of the 4', ev.average.png, ev.average.psnr, '#222');
+    $('#divinfo').textContent = `${ev.samples.length} samples · ${ev.steps} steps · ${ev.seconds} s`;
+    const best = Math.max(...ev.samples.map(s => s.psnr));
+    $('#divnote').innerHTML = `Each DDPM sample is a different, sharp, plausible answer. The last card averages them: ${ev.average.psnr > best ? '<b>its PSNR (' + ev.average.psnr.toFixed(1) + ' dB) beats every single sample</b>, yet it looks blurrier' : 'it looks blurrier than any single sample'}. A U-Net trained on pixel loss learns roughly this average. That is the perception-distortion trade-off behind our results.`;
+  });
+  busy = false;
+};
+
+// ---------- results
+let resLoaded = false;
+async function loadResults(){
+  if (resLoaded) return; resLoaded = true;
+  const r = await (await fetch('/api/results')).json();
+  const cols = [['psnr','PSNR ↑',1],['ssim','SSIM ↑',1],['lpips','LPIPS ↓',-1],['fid','FID ↓',-1]];
+  const best = {}; cols.forEach(([k,,d]) => best[k] = r.table.reduce((a,row) => (d*row[k] > d*a ? row[k] : a), d > 0 ? -1e9 : 1e9));
+  $('#rtable').innerHTML = '<tr><th>Model</th>' + cols.map(c => '<th>'+c[1]+'</th>').join('') + '</tr>' +
+    r.table.map(row => '<tr><td>'+row.model+'</td>' + cols.map(([k]) => `<td class="${row[k]===best[k]?'best':''}">${row[k] < 1 ? row[k].toFixed(3) : row[k].toFixed(2)}</td>`).join('') + '</tr>').join('');
+  const cap = {'samples.png':'Example fills from the test set','metrics_vs_level.png':'Metrics as the hole grows from 10% to 40%','fid_vs_level.png':'FID by mask size (lower = more realistic)','loss_curves.png':'Training and validation loss','conditions.png':'The six test conditions'};
+  $('#figs').innerHTML = r.figures.map(f => `<figure><img src="/figures/${f}" loading="lazy"><figcaption>${cap[f]||f}</figcaption></figure>`).join('');
+}
+
+// ---------- keyboard (handy while presenting)
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'Enter') $('#go').click();
+  else if (e.key === 'b') autoMask('rect');
+  else if (e.key === 's') autoMask('irregular');
+  else if (e.key === 'f') $('#randface').click();
+});
+
+// ---------- boot
+(async () => {
+  const info = await (await fetch('/api/info')).json(); size = info.size; mask = new Uint8Array(size*size);
+  $('#status').innerHTML = `<b>${info.device.toUpperCase()}</b> · ${info.size}×${info.size} · models trained ${info.trained_steps.ddpm.toLocaleString()} steps`;
+  $('#gallery').innerHTML = info.gallery.map(g => `<img src="${g.png}" title="test image #${g.index}" data-i="${g.index}">`).join('');
+  document.querySelectorAll('.gallery img').forEach(im => im.onclick = () => setFace(im.src, 'test image #' + im.dataset.i));
+  document.querySelector('.gallery img').click();
+  await autoMask('rect');
+})();
+</script>
+</body>
+</html>

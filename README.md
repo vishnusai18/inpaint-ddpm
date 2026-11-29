@@ -35,6 +35,20 @@ figures: `results/full-500/figures/`.
 ## Live demo
 ![architecture](docs/architecture.png)
 
+**Web demo** (no extra installs; runs locally on the laptop):
+```bash
+python -m webdemo.server --runs runs/full --root data     # open http://127.0.0.1:8600
+```
+- *Live demo*: pick a test face or upload a photo, draw the mask with a brush (or a random box / strokes), and
+  watch the U-Net answer instantly while both DDPMs denoise step by step side by side, with hole PSNR and timing.
+  Advanced: change sampling steps / seed, or tell the severity model a wrong hole size to probe whether it uses it.
+- *Many possible answers*: four DDPM samples for the same mask next to the single U-Net answer and the average of
+  the samples (the perception-distortion trade-off).
+- *Results* and *How it works*: the test-set table, figures and the architecture diagram.
+Shortcuts: Enter = fill, B = random box, S = random strokes, F = random face.
+
+**Command-line version** (writes a PNG grid):
+
 `scripts/demo.py` hides part of a face and shows every model's fill side by side (original, masked, mean fill,
 U-Net, DDPM, severity DDPM) with hole-only PSNR, and prints each model's run time. It needs the trained
 checkpoints in `runs/full/<model>/ckpt.pt` (not in git; too large) and the CelebA test array in `data/`.
