@@ -47,6 +47,15 @@ python -m webdemo.server --runs runs/full --root data     # open http://127.0.0.
 - *Results* and *How it works*: the test-set table, figures and the architecture diagram.
 Shortcuts: Enter = fill, B = random box, S = random strokes, F = random face.
 
+**Streamlit version** (same models and features, built with Streamlit):
+```bash
+pip install -r webdemo/requirements-streamlit.txt
+streamlit run webdemo/streamlit_app.py -- --runs runs/full --root data   # opens http://localhost:8501
+```
+It reuses the model engine in `webdemo/server.py`, so both demos give identical outputs. Painting the mask with a brush
+uses `streamlit-drawable-canvas`. If that package is missing or breaks, the app still works with random boxes,
+random strokes and a rectangle tool.
+
 **Command-line version** (writes a PNG grid):
 
 `scripts/demo.py` hides part of a face and shows every model's fill side by side (original, masked, mean fill,
