@@ -5,6 +5,8 @@ face images (CelebA, 64x64). We compare a direct U-Net baseline, a standard cond
 **severity-aware** DDPM that is also told the fraction of missing pixels, on rectangular and
 irregular masks covering about 10%, 20% and 40% of the image.
 
+**Presentation:** [project slides (Google Slides)](https://docs.google.com/presentation/d/1QLTmpzDVbvkyTaTQmbD6STkteBz_i-zUcm0KhbU5Wi0/edit?usp=sharing)
+
 > **Status (final).** All three models were trained on CelebA 64x64 for 100k steps on Zaratan GPUs and
 > evaluated with EMA weights on 500 fixed test images per condition. The final numbers are in
 > [`results/full-500/`](results/full-500/). `results/celeba32/` holds an earlier, much smaller local run
@@ -46,6 +48,15 @@ python -m webdemo.server --runs runs/full --root data     # open http://127.0.0.
   the samples (the perception-distortion trade-off).
 - *Results* and *How it works*: the test-set table, figures and the architecture diagram.
 Shortcuts: Enter = fill, B = random box, S = random strokes, F = random face.
+
+**Streamlit version** (same models and features, built with Streamlit):
+```bash
+pip install -r webdemo/requirements-streamlit.txt
+streamlit run webdemo/streamlit_app.py -- --runs runs/full --root data   # opens http://localhost:8501
+```
+It reuses the model engine in `webdemo/server.py`, so both demos give identical outputs. Painting the mask with a brush
+uses `streamlit-drawable-canvas`. If that package is missing or breaks, the app still works with random boxes,
+random strokes and a rectangle tool.
 
 **Command-line version** (writes a PNG grid):
 

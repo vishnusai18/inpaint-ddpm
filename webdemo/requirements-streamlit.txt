@@ -1,0 +1,4 @@
+# Extra packages for the Streamlit demo (webdemo/streamlit_app.py), on top of ../requirements.txt.
+# Tested with streamlit 1.68.0 and streamlit-drawable-canvas 0.13.0.
+streamlit>=1.46
+streamlit-drawable-canvas>=0.13
