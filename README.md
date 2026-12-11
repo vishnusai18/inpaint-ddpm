@@ -5,7 +5,7 @@ face images (CelebA, 64x64). We compare a direct U-Net baseline, a standard cond
 **severity-aware** DDPM that is also told the fraction of missing pixels, on rectangular and
 irregular masks covering about 10%, 20% and 40% of the image.
 
-**Presentation:** [project slides (Google Slides)](https://docs.google.com/presentation/d/1QLTmpzDVbvkyTaTQmbD6STkteBz_i-zUcm0KhbU5Wi0/edit?usp=sharing)
+**Presentation:** [project slides (Google Slides)](https://docs.google.com/presentation/d/1q0qsST03QPmNdtSQIKSWHzaWAv6XHSUjkyxc45ytrTU/edit?usp=sharing)
 
 > **Status (final).** All three models were trained on CelebA 64x64 for 100k steps on Zaratan GPUs and
 > evaluated with EMA weights on 500 fixed test images per condition. The final numbers are in
