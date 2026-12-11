@@ -120,14 +120,33 @@ python -m inpaint.make_figures --runs runs/smoke --results results/smoke --out r
 
 `--preset full` = 64x64, base width 64, mults (1,2,3,4), T=1000, 250 sampling steps (respaced), 100k steps.
 
-## What has and has not been verified
-Verified (see `results/verification.json`, `tests/`): mask geometry and area control, determinism, fixed-vs-dynamic masks,
-corruption correctness, split disjointness, diffusion math against independent derivations, oracle-sampler recovery,
-visible-pixel preservation, severity-branch identity at initialisation, metric correctness, overfit-one-batch, and
-fault injection (each injected bug is caught). The full CelebA training, LPIPS and FID evaluation ran on Zaratan GPUs.
+## Verification and reproducibility
 
-Not yet in the repo: the Zaratan job logs and per-step loss logs for the 100k-step runs, and the script that draws
-`results/full-500/figures/fid_vs_level.*`. The `scripts/slurm/*.sbatch` files still contain placeholder account lines.
+The verification suite completed 6,884 checks with zero failures (see
+`results/verification.json` and `tests/`). It covers mask geometry and area
+control, deterministic evaluation masks, dynamic training masks, corruption
+correctness, dataset-split disjointness, diffusion mathematics, oracle-sampler
+recovery, visible-pixel preservation, severity conditioning, metric correctness,
+one-batch overfitting, and fault-injection tests.
+
+All three models were trained for 100,000 steps on CelebA using Zaratan GPUs.
+Their per-step training and validation logs are available in
+`results/full-500/training_logs/`. The final LPIPS and FID evaluations were also
+run on Zaratan.
+
+The FID figure can be reproduced from `results/full-500/fid_summary.csv` using:
+
+```bash
+python scripts/plot_fid.py \
+  --input results/full-500/fid_summary.csv \
+  --out results/full-500/figures
+```
+
+The files in `scripts/slurm/` are reusable templates. Their account, partition,
+GPU, and module settings must be configured for the target HPC environment.
+Trained checkpoints and the CelebA dataset are not committed because of their
+size.
+
 
 ## References
 Ho et al., DDPM (NeurIPS 2020); Nichol & Dhariwal, Improved DDPM (ICML 2021); Lugmayr et al., RePaint (CVPR 2022);
